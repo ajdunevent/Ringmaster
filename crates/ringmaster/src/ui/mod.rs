@@ -772,7 +772,6 @@ fn add_actions(app: &adw::Application, window: &adw::ApplicationWindow, w: &Rc<W
                 .version(env!("CARGO_PKG_VERSION"))
                 .comments("A companion for smart rings that keeps everything on this device.")
                 .developer_name("Ringmaster contributors")
-                .developers(["AJ Dunevent"])
                 .copyright("© 2026 Ringmaster contributors")
                 .license_type(gtk::License::Gpl30)
                 .website("https://dev.dunevent.net/aj/Ringmaster")

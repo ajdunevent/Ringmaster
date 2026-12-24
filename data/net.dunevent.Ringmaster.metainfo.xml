@@ -61,6 +61,11 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="0.1.12" date="2026-12-24">
+      <description>
+        <p>The About dialog credits Ringmaster's contributors as a whole and no longer names a developer.</p>
+      </description>
+    </release>
     <release version="0.1.11" date="2026-11-25">
       <description>
         <p>With the window closed, the desktop's list of apps running in the background shows whether the ring is connected, its battery and the last sync.</p>
