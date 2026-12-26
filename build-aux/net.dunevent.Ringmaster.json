@@ -26,8 +26,10 @@
             "name": "ringmaster",
             "buildsystem": "simple",
             "build-commands": [
-                "cargo --offline build --release -p ringmaster",
+                "cargo --offline build --release -p ringmaster -p ringmaster-service",
                 "install -Dm755 target/release/ringmaster /app/bin/ringmaster",
+                "install -Dm755 target/release/ringmaster-service /app/bin/ringmaster-service",
+                "install -Dm644 data/net.dunevent.Ringmaster.Service.service /app/share/dbus-1/services/net.dunevent.Ringmaster.Service.service",
                 "install -Dm644 data/net.dunevent.Ringmaster.desktop /app/share/applications/net.dunevent.Ringmaster.desktop",
                 "install -Dm644 data/net.dunevent.Ringmaster.svg /app/share/icons/hicolor/scalable/apps/net.dunevent.Ringmaster.svg",
                 "install -Dm644 data/net.dunevent.Ringmaster-symbolic.svg /app/share/icons/hicolor/symbolic/apps/net.dunevent.Ringmaster-symbolic.svg",

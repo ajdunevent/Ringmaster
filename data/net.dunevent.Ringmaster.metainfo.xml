@@ -61,6 +61,12 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="0.1.13" date="2026-12-26">
+      <description>
+        <p>Ringmaster now runs as a small background service with a separate window. Opening or closing the window no longer interrupts the ring's connection, a sync or a measurement, and the background service uses less memory.</p>
+        <p>After an update, the background service switches to the new version on its own once nothing is in progress.</p>
+      </description>
+    </release>
     <release version="0.1.12" date="2026-12-24">
       <description>
         <p>The About dialog credits Ringmaster's contributors as a whole and no longer names a developer.</p>

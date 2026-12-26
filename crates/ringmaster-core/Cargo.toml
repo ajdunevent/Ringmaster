@@ -1,0 +1,27 @@
+[package]
+name = "ringmaster-core"
+description = "Ringmaster's ring connection, storage and background service, without a user interface"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+anyhow = "1.0.104"
+ashpd = { version = "0.13", default-features = false, features = ["async-io", "background"] }
+async-channel = "2.5.0"
+async-io = "2"
+bluer = { version = "0.17.4", features = ["bluetoothd"] }
+chrono = "0.4.45"
+colmi = { path = "../colmi" }
+futures = "0.3.34"
+gio = "0.22"
+glib = "0.22"
+ringconn = { path = "../ringconn", features = ["serde"] }
+rusqlite = { version = "0.40.2", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1.54.0", features = ["rt-multi-thread", "macros", "sync", "time"] }
+tracing = "0.1.44"
+ultrahuman = { path = "../ultrahuman" }
+zbus = { version = "5", default-features = false, features = ["async-io"] }

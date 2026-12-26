@@ -4,6 +4,7 @@ use crate::frame::{op, u16_be, u32_be};
 
 /// `0x10` / `0x87` status frame.
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Descriptor {
     pub battery: u8,
     pub state: u8,

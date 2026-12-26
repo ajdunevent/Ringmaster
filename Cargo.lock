@@ -321,7 +321,7 @@ dependencies = [
 
 [[package]]
 name = "colmi"
-version = "0.1.12"
+version = "0.1.13"
 dependencies = [
  "chrono",
  "uuid",
@@ -1357,38 +1357,71 @@ checksum = "d6f6ff9a378485b298a5286656da665ba74413d36db0979633275d2e708145d4"
 
 [[package]]
 name = "ringconn"
-version = "0.1.12"
+version = "0.1.13"
 dependencies = [
+ "serde",
  "sm3",
  "uuid",
 ]
 
 [[package]]
 name = "ringmaster"
-version = "0.1.12"
+version = "0.1.13"
 dependencies = [
  "anyhow",
  "ashpd",
  "async-channel",
- "bluer",
+ "async-io",
  "chrono",
- "colmi",
  "futures",
  "gio",
  "glib",
  "gtk4",
  "libadwaita",
  "ringconn",
- "rusqlite",
- "tokio",
+ "ringmaster-core",
  "tracing",
  "tracing-subscriber",
+ "zbus",
+]
+
+[[package]]
+name = "ringmaster-core"
+version = "0.1.13"
+dependencies = [
+ "anyhow",
+ "ashpd",
+ "async-channel",
+ "async-io",
+ "bluer",
+ "chrono",
+ "colmi",
+ "futures",
+ "gio",
+ "glib",
+ "ringconn",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
  "ultrahuman",
+ "zbus",
+]
+
+[[package]]
+name = "ringmaster-service"
+version = "0.1.13"
+dependencies = [
+ "glib",
+ "ringmaster-core",
+ "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]
 name = "ringprobe"
-version = "0.1.12"
+version = "0.1.13"
 dependencies = [
  "anyhow",
  "bluer",
@@ -1456,7 +1489,7 @@ checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
 name = "rwfit"
-version = "0.1.12"
+version = "0.1.13"
 dependencies = [
  "uuid",
 ]
@@ -1902,7 +1935,7 @@ dependencies = [
 
 [[package]]
 name = "ultrahuman"
-version = "0.1.12"
+version = "0.1.13"
 dependencies = [
  "uuid",
 ]

@@ -57,8 +57,10 @@ Stages need a RingConn ring.
 
 - Syncs on opening and on a schedule (every 5, 15, 30, 60 or 90 minutes), and catches up when the
   phone wakes
-- Keeps running with the window closed, with only the part that talks to the ring loaded so it
-  uses little memory; starts at login if you like, and stays connected
+- Keeps running with the window closed, as a small background service that uses little memory;
+  starts at login if you like, and stays connected. Opening or closing the window never
+  interrupts the connection, a sync or a measurement
+- Picks up an update on its own, at a moment when nothing is in progress
 - Shows what the ring is doing in the desktop's list of apps running in the background
 - Notifications on rules you set: battery, case battery, skin temperature, heart rate, HRV, blood
   oxygen, respiratory rate, steps and days since the last sync

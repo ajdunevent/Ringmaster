@@ -7,5 +7,10 @@ license.workspace = true
 authors.workspace = true
 
 [dependencies]
+serde = { version = "1", features = ["derive"], optional = true }
 sm3 = "0.4"
 uuid = "1"
+
+[features]
+# Lets the status descriptor cross a bus between processes.
+serde = ["dep:serde"]

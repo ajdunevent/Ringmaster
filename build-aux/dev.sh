@@ -136,11 +136,13 @@ build_app() {
         --env=CARGO_TARGET_DIR="$PWD/$state/target"
         --env=CARGO_TERM_COLOR=always "$state/build")
     echo "==> Compiling $arch ($profile)"
-    "${sdk_shell[@]}" cargo build --profile "$profile" -p "$MODULE"
+    "${sdk_shell[@]}" cargo build --profile "$profile" -p "$MODULE" -p ringmaster-service
     # shellcheck disable=SC2016 # $1 expands inside the sandbox.
     "${sdk_shell[@]}" sh -c '
         set -e
         install -Dm755 "$1/ringmaster" /app/bin/ringmaster
+        install -Dm755 "$1/ringmaster-service" /app/bin/ringmaster-service
+        install -Dm644 data/net.dunevent.Ringmaster.Service.service /app/share/dbus-1/services/net.dunevent.Ringmaster.Service.service
         install -Dm644 data/net.dunevent.Ringmaster.desktop /app/share/applications/net.dunevent.Ringmaster.desktop
         install -Dm644 data/net.dunevent.Ringmaster.svg /app/share/icons/hicolor/scalable/apps/net.dunevent.Ringmaster.svg
         install -Dm644 data/net.dunevent.Ringmaster-symbolic.svg /app/share/icons/hicolor/symbolic/apps/net.dunevent.Ringmaster-symbolic.svg
@@ -156,7 +158,7 @@ make_bundle() {
     local finish=$state/finish
     rm -rf "$finish"
     cp -a --reflink=auto "$state/build" "$finish"
-    flatpak build "$finish" strip --strip-debug /app/bin/ringmaster
+    flatpak build "$finish" strip --strip-debug /app/bin/ringmaster /app/bin/ringmaster-service
 
     local finish_args
     mapfile -t finish_args < <(manifest_value finish-args)

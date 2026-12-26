@@ -1,0 +1,13 @@
+[package]
+name = "ringmaster-service"
+description = "Ringmaster's background service: keeps the ring connected and synced without a window"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+glib = "0.22"
+ringmaster-core = { path = "../ringmaster-core" }
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }

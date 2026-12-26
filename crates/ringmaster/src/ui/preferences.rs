@@ -1,4 +1,4 @@
-use crate::backend::Command;
+use crate::backend::{Command, ImportReport};
 use crate::settings::{
     height_text, parse_birth_year, parse_height, parse_weight, to_celsius, to_fahrenheit, weight_text, Op, Reference, Rule, Settings, Stat,
     BIRTH_YEAR_FIRST, SLEEP_GOAL_RANGE, STEP_GOAL_RANGE, SYNC_INTERVALS,
@@ -16,6 +16,52 @@ pub struct Hooks {
     /// Opens the Add Ring dialog, after Preferences has closed.
     pub add_ring: Rc<dyn Fn()>,
     pub switch_ring: Rc<dyn Fn(String)>,
+    pub import: Rc<ImportProgress>,
+}
+
+type ImportListener = Box<dyn Fn(Option<&Result<ImportReport, String>>)>;
+
+/// An import from the RingConn app. It runs in the background service, so it can outlast the
+/// dialog that started it and the window too.
+#[derive(Default)]
+pub struct ImportProgress {
+    pub running: Cell<bool>,
+    /// Set while Preferences is open; told when an import starts (`None`) and how it ended.
+    listener: RefCell<Option<ImportListener>>,
+}
+
+impl ImportProgress {
+    pub fn started(&self) {
+        self.running.set(true);
+        if let Some(l) = self.listener.borrow().as_ref() {
+            l(None);
+        }
+    }
+
+    /// Returns whether Preferences was open to show the outcome.
+    pub fn finished(&self, result: &Result<ImportReport, String>) -> bool {
+        self.running.set(false);
+        match self.listener.borrow().as_ref() {
+            Some(l) => {
+                l(Some(result));
+                true
+            }
+            None => false,
+        }
+    }
+}
+
+pub fn import_message(result: &Result<ImportReport, String>) -> String {
+    match result {
+        Ok(s) => {
+            let span = match (s.first, s.last) {
+                (Some(a), Some(b)) => format!(" from {} to {}", locale_date(a), locale_date(b)),
+                _ => String::new(),
+            };
+            format!("Imported {} readings{span}; {} were new", s.epochs, s.new_epochs)
+        }
+        Err(e) => format!("Import failed: {e}"),
+    }
 }
 
 fn height_title(us: bool) -> &'static str {
@@ -153,6 +199,7 @@ fn stored(stat: Stat, shown: f64, fahrenheit: bool) -> f64 {
 struct Ctx {
     store: Rc<Store>,
     commands: async_channel::Sender<Command>,
+    import: Rc<ImportProgress>,
     dialog: adw::PreferencesDialog,
     settings: RefCell<Settings>,
     on_change: OnChange,
@@ -186,6 +233,7 @@ pub fn show(parent: &impl IsA<gtk::Widget>, store: Rc<Store>, commands: async_ch
     let ctx = Rc::new(Ctx {
         store,
         commands,
+        import: hooks.import.clone(),
         dialog: dialog.clone(),
         settings: RefCell::new(settings.clone()),
         on_change,
@@ -301,6 +349,27 @@ pub fn show(parent: &impl IsA<gtk::Widget>, store: Rc<Store>, commands: async_ch
     let import = adw::ActionRow::builder().title("Import from the RingConn app").subtitle(import_subtitle(&ctx.store)).build();
     import.add_suffix(&import_button);
     ring.add(&import);
+    {
+        let show = {
+            let (store, button, row) = (ctx.store.clone(), import_button.clone(), import.clone());
+            move |running: bool| {
+                button.set_sensitive(!running);
+                row.set_subtitle(&if running { "Importing…".to_string() } else { import_subtitle(&store) });
+            }
+        };
+        show(ctx.import.running.get());
+        let toast_to = ctx.dialog.clone();
+        ctx.import.listener.replace(Some(Box::new(move |result| {
+            show(result.is_none());
+            if let Some(r) = result {
+                toast_to.add_toast(adw::Toast::new(&import_message(r)));
+            }
+        })));
+        let import = ctx.import.clone();
+        ctx.dialog.connect_closed(move |_| {
+            import.listener.replace(None);
+        });
+    }
     let forget_button = gtk::Button::builder().label("Forget").valign(gtk::Align::Center).css_classes(["destructive-action"]).build();
     let forget = adw::ActionRow::builder()
         .title("Forget this ring")
@@ -401,6 +470,9 @@ pub fn show(parent: &impl IsA<gtk::Widget>, store: Rc<Store>, commands: async_ch
             glib::spawn_future_local(async move {
                 match crate::autostart::set(enabled).await {
                     Ok(()) => {
+                        if enabled {
+                            crate::autostart::written(&ctx.store);
+                        }
                         ctx.settings.borrow_mut().start_at_login = enabled;
                         ctx.save();
                     }
@@ -523,9 +595,9 @@ pub fn show(parent: &impl IsA<gtk::Widget>, store: Rc<Store>, commands: async_ch
     }
     {
         let (ctx, selected) = (ctx.clone(), selected.clone());
-        import_button.connect_clicked(move |button| {
+        import_button.connect_clicked(move |_| {
             if let Some(address) = selected.borrow().as_ref().map(|r| r.address.clone()) {
-                choose_import(&ctx, button, &import, address);
+                choose_import(&ctx, address);
             }
         });
     }
@@ -585,8 +657,8 @@ pub fn show(parent: &impl IsA<gtk::Widget>, store: Rc<Store>, commands: async_ch
     dialog.present(Some(parent));
 }
 
-/// Asks for the official app's database and copies it in on a worker thread.
-fn choose_import(ctx: &Rc<Ctx>, button: &gtk::Button, row: &adw::ActionRow, ring: String) {
+/// Asks for the official app's database; the background service copies it in.
+fn choose_import(ctx: &Rc<Ctx>, ring: String) {
     let filter = gtk::FileFilter::new();
     filter.set_name(Some("SQLite database"));
     filter.add_pattern("*.db");
@@ -595,35 +667,15 @@ fn choose_import(ctx: &Rc<Ctx>, button: &gtk::Button, row: &adw::ActionRow, ring
     filters.append(&filter);
     let dialog = gtk::FileDialog::builder().title("Choose ring_conn.db").modal(true).filters(&filters).default_filter(&filter).build();
     let parent = ctx.dialog.root().and_downcast::<gtk::Window>();
-    let (ctx, button, row) = (ctx.clone(), button.clone(), row.clone());
+    let ctx = ctx.clone();
     glib::spawn_future_local(async move {
         let Ok(file) = dialog.open_future(parent.as_ref()).await else { return };
         let Some(path) = file.path() else {
             ctx.toast("Choose a file stored on this device");
             return;
         };
-        button.set_sensitive(false);
-        row.set_subtitle("Importing…");
-        let database = crate::database_path();
-        let result = gio::spawn_blocking(move || {
-            let mut store = Store::open(&database)?;
-            crate::import::official_app(&mut store, &ring, &path)
-        })
-        .await;
-        button.set_sensitive(true);
-        row.set_subtitle(&import_subtitle(&ctx.store));
-        match result {
-            Ok(Ok(s)) => {
-                let span = match (s.first, s.last) {
-                    (Some(a), Some(b)) => format!(" from {} to {}", locale_date(a), locale_date(b)),
-                    _ => String::new(),
-                };
-                ctx.toast(&format!("Imported {} readings{span}; {} were new", s.epochs, s.new_epochs));
-                let _ = ctx.commands.try_send(Command::Refresh);
-            }
-            Ok(Err(e)) => ctx.toast(&format!("Import failed: {e:#}")),
-            Err(_) => ctx.toast("Import failed"),
-        }
+        ctx.import.started();
+        let _ = ctx.commands.try_send(Command::ImportOfficial { ring, path });
     });
 }
 

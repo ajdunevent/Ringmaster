@@ -56,6 +56,7 @@ struct Week {
 
 struct Widgets {
     toasts: adw::ToastOverlay,
+    import: Rc<preferences::ImportProgress>,
     ring_row: adw::ActionRow,
     /// Shows the ring row opens the ring picker; only with more than one ring.
     ring_switch: gtk::Image,
@@ -87,7 +88,6 @@ struct Widgets {
     progress_total: Cell<u32>,
     sync_pulse: RefCell<Option<glib::SourceId>>,
     ring_name: RefCell<Option<String>>,
-    app: adw::Application,
     settings: RefCell<Settings>,
     case_row: adw::ActionRow,
     case_icon: gtk::Image,
@@ -299,21 +299,9 @@ impl Window {
     }
 }
 
-/// Shows `alert` as a desktop notification, with or without a window.
-pub fn notify(app: &impl IsA<gio::Application>, alert: &crate::settings::Alert) {
-    let n = gio::Notification::new(&alert.title);
-    n.set_body(Some(&alert.body));
-    app.send_notification(Some(&format!("rule-{}", alert.rule_id)), &n);
-}
-
-/// Builds the window. `to_background` is called when it closes while Ringmaster keeps running;
-/// the window is hidden then, and the process is replaced by one without a window.
-pub fn build_window(
-    app: &adw::Application,
-    commands: async_channel::Sender<Command>,
-    store: Option<Rc<Store>>,
-    to_background: Rc<dyn Fn()>,
-) -> Window {
+/// Builds the window. Its commands go to the background service, which keeps running after the
+/// window closes when Run in background is on.
+pub fn build_window(app: &adw::Application, commands: async_channel::Sender<Command>, store: Option<Rc<Store>>) -> Window {
     load_css();
     let send = {
         let commands = commands.clone();
@@ -563,6 +551,7 @@ pub fn build_window(
     narrow.add_setter(&switcher_bar, "reveal", Some(&true.to_value()));
     window.add_breakpoint(narrow);
     let w = Rc::new(Widgets {
+        import: Default::default(),
         toasts,
         ring_row,
         ring_switch,
@@ -594,7 +583,6 @@ pub fn build_window(
         progress_total: Cell::new(0),
         sync_pulse: Default::default(),
         ring_name: RefCell::new(None),
-        app: app.clone(),
         settings: RefCell::new(initial_settings),
         case_row,
         case_icon,
@@ -695,15 +683,26 @@ pub fn build_window(
     }
 
     {
-        let (w2, commands) = (w.clone(), commands.clone());
+        let w2 = w.clone();
+        let closing = Rc::new(Cell::new(false));
+        // The window's process ends with the window. The service keeps running when Run in
+        // background is on, and stops with it otherwise.
         window.connect_close_request(move |window| {
-            if w2.settings.borrow().run_in_background {
-                window.set_visible(false);
-                to_background();
+            if closing.replace(true) {
                 return glib::Propagation::Stop;
             }
-            let _ = commands.try_send(Command::Shutdown);
-            glib::Propagation::Proceed
+            window.set_visible(false);
+            let background = w2.settings.borrow().run_in_background;
+            let window = window.clone();
+            glib::spawn_future_local(async move {
+                if background {
+                    crate::client::goodbye().await;
+                } else {
+                    crate::client::quit_service().await;
+                }
+                window.destroy();
+            });
+            glib::Propagation::Stop
         });
     }
     {
@@ -733,6 +732,7 @@ fn add_actions(app: &adw::Application, window: &adw::ApplicationWindow, w: &Rc<W
                             let _ = commands.try_send(c);
                         });
                     }),
+                    import: w.import.clone(),
                 }
             };
             preferences::show(
@@ -784,14 +784,21 @@ fn add_actions(app: &adw::Application, window: &adw::ApplicationWindow, w: &Rc<W
     }
     let quit = gio::SimpleAction::new("quit", None);
     {
-        let app = app.clone();
+        let (app, window) = (app.clone(), window.clone());
         quit.connect_activate(move |_, _| {
-            let _ = commands.try_send(Command::Shutdown);
-            // Gives the backend a moment to close the link cleanly.
+            window.set_visible(false);
+            // The service closes the ring's link before it exits, and is not started again.
             let app = app.clone();
-            glib::timeout_add_local_once(std::time::Duration::from_millis(800), move || app.quit());
+            glib::spawn_future_local(async move {
+                crate::client::quit_service().await;
+                app.quit();
+            });
         });
     }
+    // Does nothing; its presence tells a newer window that this one uses the background service
+    // (`client::retire_single_process`).
+    let mark = gio::SimpleAction::new(crate::client::WINDOW_MARK, None);
+    app.add_action(&mark);
     app.add_action(&add_ring);
     app.add_action(&preferences);
     app.add_action(&about);
@@ -1277,7 +1284,14 @@ fn apply(w: &Widgets, event: Event) {
             show_session(&w.measure);
         }
         Event::Summary(s) => show_summary(w, &s),
-        Event::Notify(alert) => notify(&w.app, &alert),
+        // The background service shows notifications.
+        Event::Notify(_) => {}
+        Event::ImportStarted => w.import.started(),
+        Event::ImportFinished(result) => {
+            if !w.import.finished(&result) {
+                toast(w, &preferences::import_message(&result));
+            }
+        }
         Event::ChooseRing(choices) => {
             w.pull.finish();
             w.search.choose(&choices, &w.toasts);
