@@ -109,6 +109,10 @@ If Ringmaster is useful to you, you can [support its development](https://duneve
 Bugs and ideas: [issues](https://dev.dunevent.net/aj/Ringmaster/issues). Building, testing and the
 protocol notes: `docs/DEVELOPMENT.md`.
 
+## AI Disclaimer
+
+This project has relied extensively on AI-assisted development, primarily Anthropic's Claude (various models), under human direction and manual testing.
+
 ## Credits
 
 The RingConn protocol work rests on [OpenCircuit](https://github.com/perezjuanj/OpenCircuit),
@@ -118,4 +122,8 @@ brands' notes on [Gadgetbridge](https://codeberg.org/Freeyourgadget/Gadgetbridge
 research and [PulseLoop](https://github.com/saksham2001/PulseLoopiOS) (CC BY 4.0). Ringmaster
 implements the protocols from their documented findings and copies none of their code.
 
-Not affiliated with RingConn or any ring maker. Not a medical device. GPL-3.0-or-later.
+Not affiliated with RingConn or any ring maker. Not a medical device.
+
+## License
+
+GPL-3.0-or-later. See [LICENSE](LICENSE).
